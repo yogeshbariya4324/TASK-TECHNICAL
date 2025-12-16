@@ -250,7 +250,7 @@ export default function AdvancedDataTablePage() {
                     style={styles.exportButton}
                     disabled={products.length === 0}
                 >
-                    ⬇️ Export to CSV ({products.length} Rows)
+                     Export to CSV ({products.length} Rows)
                 </button>
             </div>
 
@@ -269,10 +269,6 @@ export default function AdvancedDataTablePage() {
                     Total Products Available (Server Count): **{meta.totalRows}** | Rows Currently Displayed: **{products.length}**
                 </p>
             )}
-            
-            <p style={{marginTop: '20px'}}>
-                **Progress:** Export button added.
-            </p>
         </div>
     );
 }

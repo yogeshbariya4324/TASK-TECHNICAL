@@ -1,69 +1,47 @@
-import { NextResponse } from 'next/server';
-import { db } from '@/lib/db'; 
+import { NextResponse } from "next/server";
+import { products, Product } from "@/lib/products";
 
 export async function GET(req: Request) {
-    const url = new URL(req.url);
+  const url = new URL(req.url);
 
-    // 🔥 Correct pagination logic
-    const page = parseInt(url.searchParams.get("page") || "1");
-    const pageSize = parseInt(url.searchParams.get("pageSize") || "10");
+  const limit = parseInt(url.searchParams.get("limit") || "10");
+  const offset = parseInt(url.searchParams.get("offset") || "0");
 
-    const limit = pageSize;
-    const offset = (page - 1) * pageSize;
+  const sortBy = url.searchParams.get("sortBy") || "id";
+  const sortOrder = url.searchParams.get("sortOrder") === "asc" ? "asc" : "desc";
+  const search = (url.searchParams.get("search") || "").toLowerCase();
 
-    const sortBy = url.searchParams.get('sortBy') || 'id'; 
-    const sortOrder = url.searchParams.get('sortOrder') === 'asc' ? 'ASC' : 'DESC'; 
-    const globalSearch = url.searchParams.get('search') || '';
+  // 🔍 SEARCH
+  let filtered: Product[] = products;
 
-    let whereClause = '';
-    let searchParams: string[] = [];
-    
-    if (globalSearch) {
-        const searchPattern = `%${globalSearch}%`;
-        whereClause = `
-            WHERE 
-                name LIKE ? OR 
-                category LIKE ? OR 
-                CAST(price AS CHAR) LIKE ?
-        `;
-        searchParams = [searchPattern, searchPattern, searchPattern];
-    }
+  if (search) {
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(search) ||
+      p.category.toLowerCase().includes(search) ||
+      String(p.price).includes(search)
+    );
+  }
 
-    const dataQuery = `
-        SELECT 
-            id, name, category, price, stock, created_at 
-        FROM 
-            products
-        ${whereClause} 
-        ORDER BY 
-            ${sortBy} ${sortOrder}
-        LIMIT ? OFFSET ?;
-    `;
+  // 🔃 SORTING
+  filtered.sort((a: any, b: any) => {
+    const aVal = a[sortBy];
+    const bVal = b[sortBy];
 
-    const countQuery = `
-        SELECT COUNT(id) AS totalCount 
-        FROM products
-        ${whereClause};
-    `;
+    if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
+    if (aVal > bVal) return sortOrder === "asc" ? 1 : -1;
+    return 0;
+  });
 
-    try {
-        const dataParams = [...searchParams, limit, offset];
-        const [dataRows]: any = await db.query(dataQuery, dataParams);
+  // 📄 PAGINATION
+  const paginatedData = filtered.slice(offset, offset + limit);
 
-        const [countRows]: any = await db.query(countQuery, searchParams);
-        const totalCount = countRows[0].totalCount;
-
-        return NextResponse.json({
-            data: dataRows,
-            meta: {
-                totalRows: totalCount,
-                page,
-                pageSize,
-                limit,
-                offset
-            }
-        });
-    } catch (error) {
-        return NextResponse.json({ message: "Failed to fetch data" }, { status: 500 });
-    }
+  return NextResponse.json({
+    data: paginatedData,
+    meta: {
+      totalRows: filtered.length,
+      currentPage: Math.floor(offset / limit) + 1,
+      pageSize: limit,
+      totalPages: Math.ceil(filtered.length / limit),
+    },
+  });
 }

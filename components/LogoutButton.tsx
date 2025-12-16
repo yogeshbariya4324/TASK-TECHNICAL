@@ -27,6 +27,7 @@ export default function LogoutButton() {
     const router = useRouter();
 
     const handleLogout = async () => {
+        console.log("Logging out...");
         startTransition(async () => {
             try {
                 const response = await fetch('/api/logout', {
@@ -34,6 +35,7 @@ export default function LogoutButton() {
                     headers: {
                         'Content-Type': 'application/json',
                     },
+                    cache: 'no-store',
                 });
 
                 if (response.ok) {
